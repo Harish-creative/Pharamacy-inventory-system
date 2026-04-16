@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Medicines – PharmaCare{% endblock %}
+{% block page_title %}Medicine Management{% endblock %}
+
+{% block content %}
+
+<!-- Stock Summary Cards -->
+<div class="stock-summary-grid mb-4">
+    <a href="{{ url_for('medicines') }}?stock=all&search={{ search }}&category={{ selected_category }}"
+       class="stock-card {% if stock_filter == 'all' %}active-blue{% endif %}">
+        <div class="stock-card-icon blue"><i class="fas fa-capsules"></i></div>
+        <div class="stock-card-info">
+            <div class="stock-card-value">{{ stock_summary.total }}</div>
+            <div class="stock-card-label">All Medicines</div>
+            <div class="stock-card-sub">{{ stock_summary.total_qty }} total units</div>
+        </div>
+    </a>
+    <a href="{{ url_for('medicines') }}?stock=in_stock&search={{ search }}&category={{ selected_category }}"
+       class="stock-card {% if stock_filter == 'in_stock' %}active-green{% endif %}">
+        <div class="stock-card-icon green"><i class="fas fa-check-circle"></i></div>
+        <div class="stock-card-info">
+            <div class="stock-card-value">{{ stock_summary.in_stock }}</div>
+            <div class="stock-card-label">In Stock</div>
+            <div class="stock-card-sub">10+ units available</div>
+        </div>
+    </a>
+    <a href="{{ url_for('medicines') }}?stock=low_stock&search={{ search }}&category={{ selected_category }}"
+       class="stock-card {% if stock_filter == 'low_stock' %}active-orange{% endif %}">
+        <div class="stock-card-icon orange"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="stock-card-info">
+            <div class="stock-card-value">{{ stock_summary.low_stock }}</div>
+            <div class="stock-card-label">Low Stock</div>
+            <div class="stock-card-sub">1–9 units remaining</div>
+        </div>
+    </a>
+    <a href="{{ url_for('medicines') }}?stock=out_of_stock&search={{ search }}&category={{ selected_category }}"
+       class="stock-card {% if stock_filter == 'out_of_stock' %}active-red{% endif %}">
+        <div class="stock-card-icon red"><i class="fas fa-times-circle"></i></div>
+        <div class="stock-card-info">
+            <div class="stock-card-value">{{ stock_summary.out_of_stock }}</div>
+            <div class="stock-card-label">Out of Stock</div>
+            <div class="stock-card-sub">0 units left</div>
+        </div>
+    </a>
+</div>
+
+<!-- Search, Filter & Stock Filter Bar -->
+<div class="card mb-4">
+    <form method="GET" class="filter-bar" id="filterForm">
+        <!-- Search -->
+        <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" name="search" placeholder="Search medicine by name..." value="{{ search }}">
+        </div>
+
+        <!-- Category Filter -->
+        <select name="category" class="form-select" style="min-width:160px">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat.category }}" {% if selected_category == cat.category %}selected{% endif %}>
+                {{ cat.category }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <!-- Stock Status Filter -->
+        <select name="stock" class="form-select" style="min-width:160px">
+            <option value="all"      {% if stock_filter == 'all' %}selected{% endif %}>All Stock Status</option>
+            <option value="in_stock" {% if stock_filter == 'in_stock' %}selected{% endif %}>✅ In Stock (10+)</option>
+            <option value="low_stock"{% if stock_filter == 'low_stock' %}selected{% endif %}>⚠️ Low Stock (1–9)</option>
+            <option value="out_of_stock" {% if stock_filter == 'out_of_stock' %}selected{% endif %}>❌ Out of Stock</option>
+        </select>
+
+        <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Filter</button>
+        <a href="{{ url_for('medicines') }}" class="btn btn-outline"><i class="fas fa-times"></i> Clear</a>
+        <button type="button" class="btn btn-success ml-auto" onclick="openModal('addModal')">
+            <i class="fas fa-plus"></i> Add Medicine
+        </button>
+    </form>
+
+    <!-- Quick Stock Filter Pill Buttons -->
+    <div class="stock-pill-bar">
+        <span class="pill-label">Quick Filter:</span>
+        <a href="{{ url_for('medicines') }}?stock=all&search={{ search }}&category={{ selected_category }}"
+           class="pill {% if stock_filter == 'all' %}pill-active{% endif %}">
+            <i class="fas fa-list"></i> All ({{ stock_summary.total }})
+        </a>
+        <a href="{{ url_for('medicines') }}?stock=in_stock&search={{ search }}&category={{ selected_category }}"
+           class="pill pill-green {% if stock_filter == 'in_stock' %}pill-active{% endif %}">
+            <i class="fas fa-check-circle"></i> In Stock ({{ stock_summary.in_stock }})
+        </a>
+        <a href="{{ url_for('medicines') }}?stock=low_stock&search={{ search }}&category={{ selected_category }}"
+           class="pill pill-orange {% if stock_filter == 'low_stock' %}pill-active{% endif %}">
+            <i class="fas fa-exclamation-triangle"></i> Low Stock ({{ stock_summary.low_stock }})
+        </a>
+        <a href="{{ url_for('medicines') }}?stock=out_of_stock&search={{ search }}&category={{ selected_category }}"
+           class="pill pill-red {% if stock_filter == 'out_of_stock' %}pill-active{% endif %}">
+            <i class="fas fa-times-circle"></i> Out of Stock ({{ stock_summary.out_of_stock }})
+        </a>
+    </div>
+</div>
+
+<!-- Medicines Table -->
+<div class="card">
+    <div class="card-header">
+        <h3>
+            <i class="fas fa-capsules"></i>
+            {% if stock_filter == 'in_stock' %}In Stock Medicines
+            {% elif stock_filter == 'low_stock' %}Low Stock Medicines
+            {% elif stock_filter == 'out_of_stock' %}Out of Stock Medicines
+            {% else %}All Medicines{% endif %}
+        </h3>
+        <div style="display:flex;align-items:center;gap:10px">
+            <span class="badge badge-blue">{{ medicines|length }} result(s)</span>
+            <span class="badge badge-green">Total Qty: {{ medicines | sum(attribute='quantity') }}</span>
+        </div>
+    </div>
+    <div class="table-wrapper">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Stock Qty</th>
+                    <th>Stock Bar</th>
+                    <th>Price</th>
+                    <th>Expiry Date</th>
+                    <th>Supplier</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for med in medicines %}
+            {% set is_expired = med.expiry_date < today %}
+            {% set is_expiring = med.expiry_date <= alert_date and not is_expired %}
+            {% set is_low = med.quantity > 0 and med.quantity < 10 %}
+            {% set is_out = med.quantity == 0 %}
+            <tr class="{% if is_expired %}row-expired{% elif is_expiring %}row-expiring{% elif is_low %}row-low{% endif %}">
+                <td><span class="text-muted">#{{ med.id }}</span></td>
+                <td><strong>{{ med.name }}</strong></td>
+                <td><span class="badge badge-blue">{{ med.category }}</span></td>
+                <td>
+                    {% if is_out %}
+                        <span class="qty-badge qty-out">0 units</span>
+                    {% elif is_low %}
+                        <span class="qty-badge qty-low">{{ med.quantity }} units</span>
+                    {% else %}
+                        <span class="qty-badge qty-ok">{{ med.quantity }} units</span>
+                    {% endif %}
+                </td>
+                <td style="min-width:110px">
+                    {% set bar_pct = [med.quantity, 100] | min %}
+                    <div class="stock-bar-wrap">
+                        <div class="stock-bar
+                            {% if is_out %}stock-bar-out
+                            {% elif is_low %}stock-bar-low
+                            {% else %}stock-bar-ok{% endif %}"
+                            style="width:{{ bar_pct }}%"></div>
+                    </div>
+                    <span class="stock-bar-label">
+                        {% if is_out %}Empty{% elif is_low %}Low{% else %}Good{% endif %}
+                    </span>
+                </td>
+                <td>${{ "%.2f"|format(med.price) }}</td>
+                <td>
+                    {% if is_expired %}<span class="badge badge-red">{{ med.expiry_date }} ⚠</span>
+                    {% elif is_expiring %}<span class="badge badge-orange">{{ med.expiry_date }} ⚡</span>
+                    {% else %}<span class="text-muted">{{ med.expiry_date }}</span>{% endif %}
+                </td>
+                <td>{{ med.supplier_name or '—' }}</td>
+                <td>
+                    {% if is_out %}<span class="badge badge-red">Out of Stock</span>
+                    {% elif is_expired %}<span class="badge badge-red">Expired</span>
+                    {% elif is_expiring %}<span class="badge badge-orange">Expiring Soon</span>
+                    {% elif is_low %}<span class="badge badge-yellow">Low Stock</span>
+                    {% else %}<span class="badge badge-green">In Stock</span>{% endif %}
+                </td>
+                <td class="actions">
+                    <button class="btn btn-sm btn-primary" onclick="editMedicine({{ med.id }})" title="Edit">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    {% if session.role == 'admin' %}
+                    <form method="POST" action="{{ url_for('delete_medicine', med_id=med.id) }}" style="display:inline"
+                          onsubmit="return confirmDelete('{{ med.name }}')">
+                        <button type="submit" class="btn btn-sm btn-danger" title="Delete">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="10" class="text-center" style="padding:40px">
+                    <i class="fas fa-box-open" style="font-size:32px;color:var(--text-muted);display:block;margin-bottom:8px"></i>
+                    <span class="text-muted">No medicines found for the selected filter.</span><br>
+                    <a href="{{ url_for('medicines') }}" class="btn btn-outline" style="margin-top:12px">Clear Filters</a>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="table-footer">
+        <div class="legend">
+            <span class="badge badge-green">In Stock</span>
+            <span class="badge badge-yellow">Low Stock</span>
+            <span class="badge badge-red">Out / Expired</span>
+            <span class="badge badge-orange">Expiring Soon</span>
+        </div>
+        <span class="text-muted">Showing {{ medicines|length }} of {{ stock_summary.total }} medicine(s)</span>
+    </div>
+</div>
+
+<!-- Add Medicine Modal -->
+<div class="modal-overlay" id="addModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3><i class="fas fa-plus-circle"></i> Add New Medicine</h3>
+            <button onclick="closeModal('addModal')" class="modal-close">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_medicine') }}" onsubmit="return validateMedicineForm(this)">
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Medicine Name *</label>
+                        <input type="text" name="name" required placeholder="e.g. Paracetamol 500mg">
+                    </div>
+                    <div class="form-group">
+                        <label>Category *</label>
+                        <input type="text" name="category" required placeholder="e.g. Analgesic" list="cat-list">
+                        <datalist id="cat-list">
+                            {% for cat in categories %}<option value="{{ cat.category }}">{% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity *</label>
+                        <input type="number" name="quantity" required min="0" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Price ($) *</label>
+                        <input type="number" name="price" required min="0" step="0.01" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label>Expiry Date *</label>
+                        <input type="date" name="expiry_date" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Supplier</label>
+                        <select name="supplier_id" class="form-select">
+                            <option value="">— Select Supplier —</option>
+                            {% for sup in suppliers %}
+                            <option value="{{ sup.id }}">{{ sup.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="closeModal('addModal')" class="btn btn-outline">Cancel</button>
+                <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Save Medicine</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Medicine Modal -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3><i class="fas fa-edit"></i> Edit Medicine</h3>
+            <button onclick="closeModal('editModal')" class="modal-close">&times;</button>
+        </div>
+        <form method="POST" id="editForm" onsubmit="return validateMedicineForm(this)">
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Medicine Name *</label>
+                        <input type="text" name="name" id="edit-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Category *</label>
+                        <input type="text" name="category" id="edit-category" required list="cat-list">
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity *</label>
+                        <input type="number" name="quantity" id="edit-quantity" required min="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Price ($) *</label>
+                        <input type="number" name="price" id="edit-price" required min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>Expiry Date *</label>
+                        <input type="date" name="expiry_date" id="edit-expiry">
+                    </div>
+                    <div class="form-group">
+                        <label>Supplier</label>
+                        <select name="supplier_id" id="edit-supplier" class="form-select">
+                            <option value="">— Select Supplier —</option>
+                            {% for sup in suppliers %}
+                            <option value="{{ sup.id }}">{{ sup.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="closeModal('editModal')" class="btn btn-outline">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Update Medicine</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editMedicine(id) {
+    fetch(`/api/medicine/${id}`)
+        .then(r => r.json())
+        .then(med => {
+            document.getElementById("edit-name").value = med.name;
+            document.getElementById("edit-category").value = med.category;
+            document.getElementById("edit-quantity").value = med.quantity;
+            document.getElementById("edit-price").value = med.price;
+            document.getElementById("edit-expiry").value = med.expiry_date;
+            document.getElementById("edit-supplier").value = med.supplier_id || "";
+            document.getElementById("editForm").action = `/medicines/edit/${id}`;
+            openModal("editModal");
+        });
+}
+</script>
+{% endblock %}

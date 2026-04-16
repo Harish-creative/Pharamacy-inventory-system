@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – PharmaCare{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Cards -->
+<div class="stats-grid">
+    <div class="stat-card blue">
+        <div class="stat-icon"><i class="fas fa-capsules"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ stats.total_medicines }}</div>
+            <div class="stat-label">Total Medicines</div>
+        </div>
+    </div>
+    <div class="stat-card red">
+        <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ stats.low_stock }}</div>
+            <div class="stat-label">Low Stock Items</div>
+        </div>
+    </div>
+    <div class="stat-card orange">
+        <div class="stat-icon"><i class="fas fa-calendar-times"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ stats.expired }}</div>
+            <div class="stat-label">Expired Medicines</div>
+        </div>
+    </div>
+    <div class="stat-card yellow">
+        <div class="stat-icon"><i class="fas fa-clock"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ stats.expiring_soon }}</div>
+            <div class="stat-label">Expiring in 30 Days</div>
+        </div>
+    </div>
+    <div class="stat-card green">
+        <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">${{ "%.2f"|format(stats.today_sales) }}</div>
+            <div class="stat-label">Today's Sales</div>
+        </div>
+    </div>
+    <div class="stat-card purple">
+        <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">${{ "%.2f"|format(stats.monthly_sales) }}</div>
+            <div class="stat-label">Monthly Sales</div>
+        </div>
+    </div>
+</div>
+
+<!-- Alert Banners -->
+{% if stats.low_stock > 0 %}
+<div class="alert alert-error">
+    <i class="fas fa-exclamation-triangle"></i>
+    <strong>{{ stats.low_stock }} medicine(s)</strong> are running low on stock (below 10 units).
+    <a href="{{ url_for('medicines') }}?category=">View All</a>
+</div>
+{% endif %}
+{% if stats.expired > 0 %}
+<div class="alert alert-error">
+    <i class="fas fa-calendar-times"></i>
+    <strong>{{ stats.expired }} medicine(s)</strong> have expired and need to be removed.
+    <a href="{{ url_for('reports') }}?type=expired">View Report</a>
+</div>
+{% endif %}
+
+<!-- Tables Row -->
+<div class="dashboard-grid">
+    <!-- Low Stock -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-exclamation-triangle text-red"></i> Low Stock Alert</h3>
+            <a href="{{ url_for('medicines') }}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        <div class="table-wrapper">
+            <table class="table">
+                <thead><tr><th>Medicine</th><th>Category</th><th>Qty</th></tr></thead>
+                <tbody>
+                {% for med in low_stock_items %}
+                <tr>
+                    <td>{{ med.name }}</td>
+                    <td><span class="badge badge-blue">{{ med.category }}</span></td>
+                    <td><span class="badge badge-red">{{ med.quantity }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="text-center text-muted">No low stock items</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Expiring Soon -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-clock text-orange"></i> Expiring Soon</h3>
+            <a href="{{ url_for('reports') }}" class="btn btn-sm btn-outline">View Report</a>
+        </div>
+        <div class="table-wrapper">
+            <table class="table">
+                <thead><tr><th>Medicine</th><th>Qty</th><th>Expiry</th></tr></thead>
+                <tbody>
+                {% for med in expiring_items %}
+                <tr>
+                    <td>{{ med.name }}</td>
+                    <td>{{ med.quantity }}</td>
+                    <td><span class="badge badge-orange">{{ med.expiry_date }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="text-center text-muted">No medicines expiring soon</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent Sales -->
+    <div class="card full-width">
+        <div class="card-header">
+            <h3><i class="fas fa-receipt text-green"></i> Recent Sales</h3>
+            <a href="{{ url_for('sales') }}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        <div class="table-wrapper">
+            <table class="table">
+                <thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Cashier</th><th>Total</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for sale in recent_sales %}
+                <tr>
+                    <td>#{{ sale.id }}</td>
+                    <td>{{ sale.sale_date }}</td>
+                    <td>{{ sale.customer_name }}</td>
+                    <td>{{ sale.username or 'N/A' }}</td>
+                    <td><strong>${{ "%.2f"|format(sale.total) }}</strong></td>
+                    <td><a href="{{ url_for('invoice', sale_id=sale.id) }}" class="btn btn-sm btn-outline"><i class="fas fa-receipt"></i> Invoice</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted">No sales today</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

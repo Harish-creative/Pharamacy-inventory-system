@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Users – PharmaCare{% endblock %}
+{% block page_title %}User Management{% endblock %}
+
+{% block content %}
+<div class="page-actions mb-4">
+    <button class="btn btn-success" onclick="openModal('addUserModal')">
+        <i class="fas fa-user-plus"></i> Add User
+    </button>
+</div>
+
+<div class="card">
+    <div class="table-wrapper">
+        <table class="table">
+            <thead><tr><th>ID</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for user in users %}
+            <tr>
+                <td>#{{ user.id }}</td>
+                <td>
+                    <i class="fas fa-user-circle"></i> {{ user.username }}
+                    {% if user.id == session.user_id %}<span class="badge badge-blue">You</span>{% endif %}
+                </td>
+                <td>
+                    {% if user.role == 'admin' %}
+                    <span class="badge badge-purple">Admin</span>
+                    {% else %}
+                    <span class="badge badge-green">Pharmacist</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if user.id != session.user_id %}
+                    <form method="POST" action="{{ url_for('delete_user', user_id=user.id) }}" style="display:inline"
+                          onsubmit="return confirmDelete('{{ user.username }}')">
+                        <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i> Delete</button>
+                    </form>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal-overlay" id="addUserModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3><i class="fas fa-user-plus"></i> Add New User</h3>
+            <button onclick="closeModal('addUserModal')" class="modal-close">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_user') }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Username *</label>
+                    <input type="text" name="username" required placeholder="Enter username">
+                </div>
+                <div class="form-group">
+                    <label>Password *</label>
+                    <input type="password" name="password" required placeholder="Enter password" minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>Role *</label>
+                    <select name="role" class="form-select">
+                        <option value="user">Pharmacist</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="closeModal('addUserModal')" class="btn btn-outline">Cancel</button>
+                <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Create User</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

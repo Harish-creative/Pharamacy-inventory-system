@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Sales & Billing – PharmaCare{% endblock %}
+{% block page_title %}Sales & Billing{% endblock %}
+
+{% block content %}
+<div class="sales-layout">
+    <!-- New Bill Panel -->
+    <div class="card billing-panel">
+        <div class="card-header">
+            <h3><i class="fas fa-cash-register"></i> New Bill</h3>
+        </div>
+        <div class="billing-body">
+            <div class="form-group">
+                <label>Customer Name</label>
+                <input type="text" id="customer-name" placeholder="Walk-in Customer" class="form-input">
+            </div>
+            <div class="form-group">
+                <label>Select Medicine</label>
+                <div class="medicine-select-row">
+                    <select id="medicine-select" class="form-select">
+                        <option value="">— Choose Medicine —</option>
+                        {% for med in medicines %}
+                        <option value="{{ med.id }}" data-price="{{ med.price }}" data-stock="{{ med.quantity }}" data-name="{{ med.name }}">
+                            {{ med.name }} (Stock: {{ med.quantity }}) — ${{ "%.2f"|format(med.price) }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <input type="number" id="med-qty" min="1" value="1" class="qty-input">
+                    <button class="btn btn-primary" onclick="addToCart()"><i class="fas fa-plus"></i> Add</button>
+                </div>
+            </div>
+
+            <!-- Cart -->
+            <div class="cart-container">
+                <table class="table" id="cart-table">
+                    <thead><tr><th>Medicine</th><th>Qty</th><th>Price</th><th>Subtotal</th><th></th></tr></thead>
+                    <tbody id="cart-body">
+                        <tr id="empty-cart-row"><td colspan="5" class="text-center text-muted">No items added yet</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="bill-summary">
+                <div class="summary-row"><span>Subtotal:</span><span id="subtotal">$0.00</span></div>
+                <div class="summary-row total-row"><span>Total:</span><span id="total">$0.00</span></div>
+            </div>
+
+            <button class="btn btn-success btn-full" onclick="submitSale()">
+                <i class="fas fa-check-circle"></i> Complete Sale & Generate Invoice
+            </button>
+        </div>
+    </div>
+
+    <!-- Recent Sales -->
+    <div class="card sales-history">
+        <div class="card-header">
+            <h3><i class="fas fa-history"></i> Recent Sales</h3>
+        </div>
+        <div class="table-wrapper">
+            <table class="table">
+                <thead><tr><th>ID</th><th>Date</th><th>Customer</th><th>Total</th><th>Invoice</th></tr></thead>
+                <tbody>
+                {% for sale in sales %}
+                <tr>
+                    <td>#{{ sale.id }}</td>
+                    <td>{{ sale.sale_date }}</td>
+                    <td>{{ sale.customer_name }}</td>
+                    <td><strong>${{ "%.2f"|format(sale.total) }}</strong></td>
+                    <td><a href="{{ url_for('invoice', sale_id=sale.id) }}" class="btn btn-sm btn-outline" target="_blank">
+                        <i class="fas fa-receipt"></i>
+                    </a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted">No sales yet</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cart = [];
+
+function addToCart() {
+    const sel = document.getElementById("medicine-select");
+    const qty = parseInt(document.getElementById("med-qty").value);
+    const opt = sel.options[sel.selectedIndex];
+    if (!sel.value) return showToast("Please select a medicine.", "error");
+    if (!qty || qty < 1) return showToast("Enter a valid quantity.", "error");
+
+    const stock = parseInt(opt.dataset.stock);
+    const existing = cart.find(i => i.id == sel.value);
+    const usedQty = existing ? existing.quantity : 0;
+    if (usedQty + qty > stock) return showToast(`Only ${stock - usedQty} units available.`, "error");
+
+    if (existing) {
+        existing.quantity += qty;
+    } else {
+        cart.push({ id: sel.value, name: opt.dataset.name, price: parseFloat(opt.dataset.price), quantity: qty, stock });
+    }
+    renderCart();
+}
+
+function removeFromCart(id) {
+    cart = cart.filter(i => i.id != id);
+    renderCart();
+}
+
+function renderCart() {
+    const tbody = document.getElementById("cart-body");
+    if (cart.length === 0) {
+        tbody.innerHTML = '<tr id="empty-cart-row"><td colspan="5" class="text-center text-muted">No items added yet</td></tr>';
+        document.getElementById("subtotal").textContent = "$0.00";
+        document.getElementById("total").textContent = "$0.00";
+        return;
+    }
+    let total = 0;
+    tbody.innerHTML = cart.map(item => {
+        const sub = item.price * item.quantity;
+        total += sub;
+        return `<tr>
+            <td>${item.name}</td>
+            <td><input type="number" value="${item.quantity}" min="1" max="${item.stock}"
+                onchange="updateQty('${item.id}', this.value)" class="qty-input-sm"></td>
+            <td>$${item.price.toFixed(2)}</td>
+            <td>$${sub.toFixed(2)}</td>
+            <td><button class="btn btn-sm btn-danger" onclick="removeFromCart('${item.id}')"><i class="fas fa-times"></i></button></td>
+        </tr>`;
+    }).join("");
+    document.getElementById("subtotal").textContent = `$${total.toFixed(2)}`;
+    document.getElementById("total").textContent = `$${total.toFixed(2)}`;
+}
+
+function updateQty(id, val) {
+    const item = cart.find(i => i.id == id);
+    if (item) {
+        const q = parseInt(val);
+        item.quantity = (q > 0 && q <= item.stock) ? q : item.quantity;
+        renderCart();
+    }
+}
+
+function submitSale() {
+    if (cart.length === 0) return showToast("Cart is empty.", "error");
+    const customerName = document.getElementById("customer-name").value || "Walk-in";
+    const payload = {
+        customer_name: customerName,
+        items: cart.map(i => ({ medicine_id: i.id, quantity: i.quantity, price: i.price }))
+    };
+    fetch("/sales/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showToast(`Sale completed! Total: $${data.total.toFixed(2)}`, "success");
+            cart = [];
+            renderCart();
+            document.getElementById("customer-name").value = "";
+            setTimeout(() => window.open(`/sales/invoice/${data.sale_id}`, "_blank"), 500);
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            showToast(data.error || "Sale failed.", "error");
+        }
+    });
+}
+</script>
+{% endblock %}
